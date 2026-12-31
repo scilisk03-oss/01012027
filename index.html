@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>01012027</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #07090f;
+    color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+    overflow: hidden;
+  }
+  canvas#snow {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 10;
+  }
+  .screen {
+    position: fixed; inset: 0;
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px; z-index: 5;
+  }
+  .screen.active { display: flex; }
+
+  .box {
+    background: rgba(16, 22, 34, 0.88);
+    border: 1px solid #232d42;
+    border-radius: 14px;
+    padding: 24px 20px;
+    width: 100%; max-width: 360px;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.65);
+  }
+  input[type="text"], input[type="password"], textarea {
+    width: 100%; padding: 12px 14px;
+    margin-bottom: 14px;
+    background: #0b0f19;
+    border: 1px solid #2d3a54;
+    border-radius: 8px;
+    color: #fff; font-size: 16px;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+    font-family: inherit;
+  }
+  input[type="text"], input[type="password"] { text-align: center; }
+  textarea {
+    resize: none;
+    min-height: 92px;
+    text-align: left;
+    line-height: 1.4;
+  }
+  input:focus, textarea:focus { border-color: #58a6ff; }
+  button {
+    background: #1f6feb; color: #fff;
+    border: none; border-radius: 8px;
+    padding: 11px 18px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  button:hover { background: #388bfd; }
+  button.secondary {
+    background: #21262d; border: 1px solid #30363d; color: #c9d1d9;
+  }
+  button.secondary:hover { background: #30363d; }
+  .error { color: #f85149; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+  .vcr-text {
+    font-family: "Courier New", monospace;
+    font-size: 28px; font-weight: bold;
+    letter-spacing: 3px; color: #79c0ff;
+    text-shadow: 0 0 12px rgba(121, 192, 255, 0.5);
+    margin: 16px 0;
+  }
+  .timer {
+    font-size: 14px; color: #8b949e; margin-top: 8px;
+  }
+
+  .grid-15 {
+    display: grid; grid-template-columns: repeat(4, 68px); grid-template-rows: repeat(4, 68px);
+    gap: 6px; margin: 16px auto; justify-content: center;
+  }
+  .tile-15 {
+    background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: bold; cursor: pointer;
+  }
+  .tile-15.empty { background: transparent; border: 1px dashed #21262d; cursor: default; }
+
+  .cipher {
+    font-family: monospace; font-size: 18px;
+    background: #0d1117; border: 1px solid #30363d;
+    padding: 12px 16px; border-radius: 8px;
+    color: #56d364; margin: 14px 0; word-break: break-all;
+    user-select: text; -webkit-user-select: text;
+  }
+
+  #earth-container {
+    width: 310px; height: 310px;
+    position: relative; margin: 8px auto;
+    touch-action: none; cursor: grab;
+  }
+  #earth-container:active { cursor: grabbing; }
+  .hint { font-size: 13px; color: #8b949e; line-height: 1.45; margin-bottom: 4px; }
+  .controls-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+  .win-banner {
+    color: #56d364; font-weight: bold; font-size: 17px;
+    margin: 8px 0; min-height: 22px;
+  }
+  .tr-label {
+    font-size: 12px; color: #8b949e; text-align: left; margin-bottom: 6px;
+  }
+  .tr-output {
+    width: 100%; min-height: 92px; padding: 12px 14px;
+    background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+    color: #56d364; font-size: 16px; text-align: left;
+    line-height: 1.4; word-break: break-word; margin-bottom: 14px;
+    user-select: text; -webkit-user-select: text;
+  }
+  #shake-btn {
+    position: fixed; bottom: 14px; right: 14px; z-index: 20;
+    font-size: 12px; padding: 8px 12px; opacity: 0.85;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="snow"></canvas>
+
+<!-- Screen 1: Password -->
+<div id="scr-login" class="screen active">
+  <div class="box">
+    <input type="text" id="pass-input" placeholder="Пароль" autocomplete="off">
+    <button id="login-btn" style="width:100%">Войти</button>
+    <div id="login-err" class="error"></div>
+  </div>
+</div>
+
+<!-- Screen 2: VCR & Countdown / 15 Puzzle -->
+<div id="scr-vcr" class="screen">
+  <div class="box" style="max-width: 380px;">
+    <svg width="90" height="90" viewBox="0 0 100 100" style="margin:0 auto;display:block;">
+      <circle cx="50" cy="48" r="24" fill="#ffdfc4"/>
+      <path d="M26 42 Q50 10 74 42 Z" fill="#d9383a"/>
+      <rect x="23" y="39" width="54" height="8" rx="4" fill="#fff"/>
+      <circle cx="50" cy="14" r="6" fill="#fff"/>
+      <path d="M26 52 Q50 96 74 52 Q50 64 26 52 Z" fill="#fff"/>
+      <circle cx="42" cy="45" r="2.5" fill="#111"/>
+      <circle cx="58" cy="45" r="2.5" fill="#111"/>
+      <circle cx="50" cy="51" r="3.5" fill="#e05a5a"/>
+    </svg>
+    <div class="vcr-text">00;00 vcr</div>
+    <div id="countdown-before" class="timer">ДО ОТКРЫТИЯ (00:00 МСК): --:--:--</div>
+
+    <div id="puzzle15-wrap" style="display:none;">
+      <div style="margin-top:10px;font-size:15px;font-weight:600;">Собери последовательность</div>
+      <div id="countdown-during" class="timer">ОСТАЛОСЬ ДО 01:00 МСК: --:--</div>
+      <div id="grid-15" class="grid-15"></div>
+    </div>
+
+    <div id="time-up-wrap" style="display:none;margin-top:12px;">
+      <div style="color:#f85149;font-weight:bold;">Время вышло</div>
+      <div class="timer">Доступ к головоломке закрылся в 01:00 по МСК.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Screen 3: Cipher Reward -->
+<div id="scr-cipher" class="screen">
+  <div class="box" style="max-width: 380px;">
+    <div style="font-size:18px;font-weight:bold;color:#56d364;">Головоломка решена!</div>
+    <div class="cipher">gjcvjnhb gjl vehrbysv ljvbrjv</div>
+    <button id="to-earth-btn" style="width:100%;">Далее</button>
+  </div>
+</div>
+
+<!-- Screen 4: 360-Degree Earth Globe Puzzle (6 Layers) -->
+<div id="scr-earth" class="screen">
+  <div class="box" style="max-width: 400px;">
+    <div style="font-size:18px;font-weight:bold;margin-bottom:6px;">Собери планету Земля</div>
+    <div class="hint">Свайп по сектору Земли — повернуть слой<br>Свайп мимо Земли — вращать планету на 360°</div>
+    <div id="earth-container">
+      <canvas id="earth-canvas" width="310" height="310"></canvas>
+    </div>
+    <div id="earth-win" class="win-banner"></div>
+    <div class="controls-row">
+      <button id="shuffle-earth-btn" class="secondary">Перемешать</button>
+      <button id="undo-earth-btn" class="secondary">Отменить ход</button>
+    </div>
+  </div>
+</div>
+
+<!-- Screen 5: Keyboard Layout Translator (EN -> RU) -->
+<div id="scr-translator" class="screen">
+  <div class="box" style="max-width: 400px;">
+    <div style="font-size:18px;font-weight:bold;color:#56d364;margin-bottom:4px;">Планета Земля собрана!</div>
+    <div class="hint" style="margin-bottom:12px;">Переводчик раскладки (EN → RU)</div>
+
+    <div class="tr-label">Текст на английской раскладке:</div>
+    <textarea id="tr-input" placeholder="Например: gjcvjnhb gjl vehrbysv ljvbrjv">gjcvjnhb gjl vehrbysv ljvbrjv</textarea>
+
+    <div class="tr-label">Перевод на русскую раскладку:</div>
+    <div id="tr-output" class="tr-output"></div>
+
+    <div class="controls-row">
+      <button id="tr-copy-btn">Скопировать</button>
+      <button id="tr-clear-btn" class="secondary">Очистить</button>
+      <button id="tr-back-btn" class="secondary">К Земле</button>
+    </div>
+  </div>
+</div>
+
+<button id="shake-btn" class="secondary">Включить реакцию на тряску</button>
+
+<script>
+// --- 1. Snow Physics + Shake ---
+const snowCanvas = document.getElementById('snow');
+const sCtx = snowCanvas.getContext('2d');
+let W = snowCanvas.width = window.innerWidth;
+let H = snowCanvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  W = snowCanvas.width = window.innerWidth;
+  H = snowCanvas.height = window.innerHeight;
+});
+
+const flakes = Array.from({length: 110}, () => ({
+  x: Math.random() * W,
+  y: Math.random() * H,
+  r: Math.random() * 2.5 + 1,
+  vx: (Math.random() - 0.5) * 0.6,
+  vy: Math.random() * 1.2 + 0.5
+}));
+
+let windX = 0, windY = 0;
+function impulseSnow(ax, ay) {
+  windX += ax * 0.35;
+  windY += ay * 0.35;
+}
+
+window.addEventListener('devicemotion', (e) => {
+  const acc = e.acceleration || e.accelerationIncludingGravity;
+  if (!acc) return;
+  if (Math.abs(acc.x) > 12 || Math.abs(acc.y) > 12) {
+    impulseSnow((acc.x || 0) * 0.4, (acc.y || 0) * 0.2);
+  }
+});
+
+document.getElementById('shake-btn').addEventListener('click', async function() {
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const res = await DeviceMotionEvent.requestPermission();
+      if (res === 'granted') this.style.display = 'none';
+    } catch (err) {}
+  } else {
+    this.style.display = 'none';
+  }
+});
+
+function drawSnow() {
+  sCtx.clearRect(0, 0, W, H);
+  sCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  windX *= 0.94;
+  windY *= 0.94;
+  for (const f of flakes) {
+    f.x += f.vx + windX;
+    f.y += f.vy + Math.max(0, windY);
+    if (f.x > W) f.x = 0;
+    if (f.x < 0) f.x = W;
+    if (f.y > H) { f.y = -5; f.x = Math.random() * W; }
+    sCtx.beginPath();
+    sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    sCtx.fill();
+  }
+  requestAnimationFrame(drawSnow);
+}
+drawSnow();
+
+// --- 2. Navigation & Passwords ---
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+const passInput = document.getElementById('pass-input');
+const loginErr = document.getElementById('login-err');
+
+function handleLogin() {
+  const val = passInput.value.trim();
+  loginErr.textContent = '';
+  if (val === '01012027') {
+    showScreen('scr-vcr');
+    startMskClock(false);
+  } else if (val === '759052AA') {
+    showScreen('scr-vcr');
+    startMskClock(true);
+  } else if (val.toLowerCase() === 'dimitri') {
+    showScreen('scr-cipher');
+  } else {
+    loginErr.textContent = 'Неверный код';
+  }
+}
+
+document.getElementById('login-btn').addEventListener('click', handleLogin);
+passInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleLogin(); });
+
+// --- 3. MSK Time & 15-Puzzle ---
+let forceOpen15 = false;
+let puzzle15Inited = false;
+
+function startMskClock(forceOpen) {
+  forceOpen15 = forceOpen;
+  updateMskState();
+  setInterval(updateMskState, 1000);
+}
+
+function updateMskState() {
+  const now = new Date();
+  const openTime = new Date('2027-01-01T00:00:00+03:00').getTime();
+  const closeTime = new Date('2027-01-01T01:00:00+03:00').getTime();
+  const t = now.getTime();
+
+  const beforeEl = document.getElementById('countdown-before');
+  const wrap15 = document.getElementById('puzzle15-wrap');
+  const duringEl = document.getElementById('countdown-during');
+  const timeUpEl = document.getElementById('time-up-wrap');
+
+  if (!forceOpen15 && t < openTime) {
+    beforeEl.style.display = 'block';
+    wrap15.style.display = 'none';
+    timeUpEl.style.display = 'none';
+    const diff = Math.max(0, Math.floor((openTime - t) / 1000));
+    const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+    const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+    const s = String(diff % 60).padStart(2, '0');
+    beforeEl.textContent = `ДО ОТКРЫТИЯ (00:00 МСК): ${h}:${m}:${s}`;
+  } else if (forceOpen15 || (t >= openTime && t < closeTime)) {
+    beforeEl.style.display = 'none';
+    wrap15.style.display = 'block';
+    timeUpEl.style.display = 'none';
+    if (!puzzle15Inited) {
+      init15Puzzle();
+      puzzle15Inited = true;
+    }
+    if (t >= openTime && t < closeTime) {
+      const diff = Math.max(0, Math.floor((closeTime - t) / 1000));
+      const m = String(Math.floor(diff / 60)).padStart(2, '0');
+      const s = String(diff % 60).padStart(2, '0');
+      duringEl.textContent = `ОСТАЛОСЬ ДО 01:00 МСК: ${m}:${s}`;
+    } else {
+      duringEl.textContent = `ОСТАЛОСЬ ДО 01:00 МСК: 60:00`;
+    }
+  } else {
+    beforeEl.style.display = 'none';
+    wrap15.style.display = 'none';
+    timeUpEl.style.display = 'block';
+  }
+}
+
+let board15 = [];
+function init15Puzzle() {
+  board15 = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0];
+  let emptyIdx = 15;
+  for (let i = 0; i < 120; i++) {
+    const neighbors = getNeighbors15(emptyIdx);
+    const pick = neighbors[Math.floor(Math.random() * neighbors.length)];
+    [board15[emptyIdx], board15[pick]] = [board15[pick], board15[emptyIdx]];
+    emptyIdx = pick;
+  }
+  render15();
+}
+
+function getNeighbors15(idx) {
+  const r = Math.floor(idx / 4), c = idx % 4;
+  const res = [];
+  if (r > 0) res.push(idx - 4);
+  if (r < 3) res.push(idx + 4);
+  if (c > 0) res.push(idx - 1);
+  if (c < 3) res.push(idx + 1);
+  return res;
+}
+
+function render15() {
+  const grid = document.getElementById('grid-15');
+  grid.innerHTML = '';
+  board15.forEach((val, idx) => {
+    const div = document.createElement('div');
+    div.className = 'tile-15' + (val === 0 ? ' empty' : '');
+    div.textContent = val === 0 ? '' : val;
+    div.addEventListener('click', () => move15(idx));
+    grid.appendChild(div);
+  });
+}
+
+function move15(idx) {
+  const emptyIdx = board15.indexOf(0);
+  if (getNeighbors15(emptyIdx).includes(idx)) {
+    [board15[emptyIdx], board15[idx]] = [board15[idx], board15[emptyIdx]];
+    render15();
+    if (board15.slice(0, 15).every((v, i) => v === i + 1)) {
+      setTimeout(() => showScreen('scr-cipher'), 250);
+    }
+  }
+}
+
+document.getElementById('to-earth-btn').addEventListener('click', () => {
+  showScreen('scr-earth');
+  initEarth();
+});
+
+// --- 4. 360-Degree Procedural 3D Earth Globe (6 HORIZONTAL LAYERS) ---
+const earthCanvas = document.getElementById('earth-canvas');
+const eCtx = earthCanvas.getContext('2d');
+const SIZE = 310;
+const CX = SIZE / 2, CY = SIZE / 2;
+const R = 128;
+
+const BANDS = 6;   // 6 horizontal latitude layers
+const SECTORS = 8; // 8 horizontal snap positions per layer
+
+let bandOffsets = new Array(BANDS).fill(0);
+let visualOffsets = new Array(BANDS).fill(0);
+let moveHistory = [];
+let earthSolvedTriggered = false;
+
+let globeYaw = -0.35;
+let globePitch = 0.18;
+let velYaw = 0;
+let velPitch = 0;
+
+let activeBand = -1;
+let hoverBand = -1;
+let earthInited = false;
+let cloudDrift = 0;
+
+const TEX_W = 512, TEX_H = 256;
+const texCanvas = document.createElement('canvas');
+texCanvas.width = TEX_W;
+texCanvas.height = TEX_H;
+const tCtx = texCanvas.getContext('2d');
+let texData = null;
+
+const CONTINENTS = [
+  { pts: [[0.08,0.16],[0.16,0.14],[0.24,0.17],[0.28,0.23],[0.26,0.32],[0.22,0.39],[0.19,0.45],[0.16,0.42],[0.14,0.34],[0.11,0.26]], biome: 'forest' },
+  { pts: [[0.31,0.08],[0.38,0.07],[0.40,0.14],[0.35,0.18],[0.31,0.14]], biome: 'ice' },
+  { pts: [[0.23,0.48],[0.29,0.50],[0.34,0.58],[0.32,0.69],[0.27,0.82],[0.25,0.84],[0.24,0.72],[0.22,0.58]], biome: 'jungle' },
+  { pts: [[0.46,0.18],[0.54,0.15],[0.60,0.17],[0.59,0.27],[0.54,0.31],[0.48,0.31],[0.46,0.25]], biome: 'forest' },
+  { pts: [[0.46,0.34],[0.55,0.34],[0.61,0.41],[0.60,0.54],[0.56,0.68],[0.52,0.72],[0.49,0.61],[0.48,0.48],[0.44,0.42]], biome: 'savanna' },
+  { pts: [[0.59,0.15],[0.73,0.13],[0.86,0.16],[0.89,0.24],[0.84,0.35],[0.78,0.43],[0.71,0.44],[0.66,0.38],[0.61,0.33]], biome: 'steppe' },
+  { pts: [[0.76,0.47],[0.82,0.48],[0.84,0.53],[0.77,0.52]], biome: 'jungle' },
+  { pts: [[0.78,0.60],[0.87,0.59],[0.90,0.67],[0.85,0.73],[0.78,0.70]], biome: 'desert' },
+  { pts: [[0.0,0.90],[0.25,0.89],[0.50,0.91],[0.75,0.89],[1.0,0.90],[1.0,1.0],[0.0,1.0]], biome: 'ice' }
+];
+
+function hash2(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function smoothNoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy);
+  const b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1);
+  const d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+function fbm(x, y) {
+  let v = 0, amp = 0.5, freq = 1;
+  for (let i = 0; i < 4; i++) {
+    v += amp * smoothNoise(x * freq, y * freq);
+    freq *= 2.05;
+    amp *= 0.5;
+  }
+  return v;
+}
+
+function buildEarthTexture() {
+  const oceanGrad = tCtx.createLinearGradient(0, 0, 0, TEX_H);
+  oceanGrad.addColorStop(0, '#0a2540');
+  oceanGrad.addColorStop(0.5, '#0d3b66');
+  oceanGrad.addColorStop(1, '#0a2540');
+  tCtx.fillStyle = oceanGrad;
+  tCtx.fillRect(0, 0, TEX_W, TEX_H);
+
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = TEX_W;
+  maskCanvas.height = TEX_H;
+  const mCtx = maskCanvas.getContext('2d');
+
+  for (const c of CONTINENTS) {
+    mCtx.beginPath();
+    const pts = c.pts;
+    for (let i = 0; i < pts.length; i++) {
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % pts.length];
+      const segs = 12;
+      for (let s = 0; s < segs; s++) {
+        const t = s / segs;
+        let u = p1[0] + (p2[0] - p1[0]) * t;
+        let v = p1[1] + (p2[1] - p1[1]) * t;
+        if (c.biome !== 'ice' || v < 0.88) {
+          const n1 = (fbm(u * 18, v * 10) - 0.5) * 0.045;
+          const n2 = (fbm(u * 18 + 7.3, v * 10 + 2.1) - 0.5) * 0.035;
+          u += n1;
+          v += n2;
+        }
+        const px = u * TEX_W;
+        const py = v * TEX_H;
+        if (i === 0 && s === 0) mCtx.moveTo(px, py);
+        else mCtx.lineTo(px, py);
+      }
+    }
+    mCtx.closePath();
+    mCtx.fillStyle = '#ffffff';
+    mCtx.fill();
+  }
+
+  tCtx.save();
+  tCtx.filter = 'blur(4px)';
+  tCtx.globalAlpha = 0.55;
+  tCtx.drawImage(maskCanvas, 0, 0);
+  tCtx.restore();
+
+  const maskImg = mCtx.getImageData(0, 0, TEX_W, TEX_H).data;
+  const outImg = tCtx.getImageData(0, 0, TEX_W, TEX_H);
+  const d = outImg.data;
+
+  for (let y = 0; y < TEX_H; y++) {
+    const v = y / TEX_H;
+    const lat = Math.abs(v - 0.5) * 2;
+
+    for (let x = 0; x < TEX_W; x++) {
+      const idx = (y * TEX_W + x) * 4;
+      const u = x / TEX_W;
+      const isLand = maskImg[idx + 3] > 128;
+      const shelf = d[idx] / 255;
+
+      const elev = fbm(u * 24, v * 12);
+      const detail = fbm(u * 64 + 3.1, v * 32 + 1.7);
+
+      if (isLand) {
+        if (lat > 0.82 + (elev - 0.5) * 0.1) {
+          const snow = 230 + detail * 25;
+          d[idx] = snow - 8;
+          d[idx + 1] = snow - 2;
+          d[idx + 2] = Math.min(255, snow + 10);
+        } else {
+          const arid = Math.max(0, 1 - Math.abs(lat - 0.28) * 5.2) * (0.55 + elev * 0.6);
+          let r, g, b;
+
+          if (elev > 0.68) {
+            const peak = (elev - 0.68) / 0.32;
+            r = 115 + peak * 110;
+            g = 110 + peak * 112;
+            b = 102 + peak * 120;
+          } else if (arid > 0.58) {
+            r = 186 + detail * 28;
+            g = 158 + detail * 24;
+            b = 96 + detail * 18;
+          } else if (lat < 0.22) {
+            r = 26 + detail * 24;
+            g = 118 + detail * 36;
+            b = 52 + detail * 20;
+          } else {
+            r = 48 + detail * 36 + lat * 25;
+            g = 132 + detail * 32 - lat * 18;
+            b = 62 + detail * 22;
+          }
+
+          const shade = 0.82 + elev * 0.36;
+          d[idx] = Math.min(255, r * shade);
+          d[idx + 1] = Math.min(255, g * shade);
+          d[idx + 2] = Math.min(255, b * shade);
+        }
+      } else {
+        const oceanNoise = (elev - 0.5) * 18;
+        const coastal = Math.min(1, shelf * 1.4);
+        d[idx] = Math.max(6, 11 + coastal * 26 + oceanNoise * 0.5);
+        d[idx + 1] = Math.max(25, 58 + coastal * 78 + oceanNoise);
+        d[idx + 2] = Math.max(65, 116 + coastal * 65 + oceanNoise * 1.2);
+      }
+      d[idx + 3] = 255;
+    }
+  }
+
+  tCtx.putImageData(outImg, 0, 0);
+  texData = tCtx.getImageData(0, 0, TEX_W, TEX_H).data;
+}
+
+const sphereBuffer = eCtx.createImageData(SIZE, SIZE);
+const spherePixels = new Float32Array(SIZE * SIZE * 6);
+
+function precomputeSphereGeometry() {
+  const lx = -0.52, ly = -0.38, lz = 0.76;
+
+  for (let py = 0; py < SIZE; py++) {
+    for (let px = 0; px < SIZE; px++) {
+      const idx = (py * SIZE + px) * 6;
+      const nx = (px - CX) / R;
+      const ny = (py - CY) / R;
+      const r2 = nx * nx + ny * ny;
+
+      if (r2 <= 1.0) {
+        const nz = Math.sqrt(1.0 - r2);
+        const ndotl = Math.max(0, nx * lx + ny * ly + nz * lz);
+        const diffuse = 0.22 + Math.pow(ndotl, 0.85) * 0.88;
+        const rim = Math.pow(1.0 - nz, 2.6);
+
+        spherePixels[idx] = 1;
+        spherePixels[idx + 1] = nx;
+        spherePixels[idx + 2] = ny;
+        spherePixels[idx + 3] = nz;
+        spherePixels[idx + 4] = diffuse;
+        spherePixels[idx + 5] = rim;
+      } else {
+        spherePixels[idx] = 0;
+      }
+    }
+  }
+}
+
+function initEarth() {
+  if (!earthInited) {
+    buildEarthTexture();
+    precomputeSphereGeometry();
+    earthInited = true;
+    requestAnimationFrame(renderEarthLoop);
+  }
+  shuffleEarth();
+}
+
+function shuffleEarth() {
+  moveHistory = [];
+  earthSolvedTriggered = false;
+  do {
+    bandOffsets = bandOffsets.map(() => Math.floor(Math.random() * SECTORS));
+  } while (isEarthSolved());
+  visualOffsets = bandOffsets.map(o => o * ((Math.PI * 2) / SECTORS));
+  document.getElementById('earth-win').textContent = '';
+}
+
+function isEarthSolved() {
+  const ref = ((bandOffsets[0] % SECTORS) + SECTORS) % SECTORS;
+  return bandOffsets.every(o => ((o % SECTORS) + SECTORS) % SECTORS === ref);
+}
+
+function rotateBand(bandIdx, dir, record = true) {
+  if (bandIdx < 0 || bandIdx >= BANDS) return;
+  bandOffsets[bandIdx] = (bandOffsets[bandIdx] + dir + SECTORS) % SECTORS;
+  if (record) moveHistory.push({ bandIdx, dir });
+  if (isEarthSolved()) {
+    document.getElementById('earth-win').textContent = 'ПЛАНЕТА ЗЕМЛЯ СОБРАНА!';
+    if (!earthSolvedTriggered) {
+      earthSolvedTriggered = true;
+      dragMode = null;
+      activeBand = -1;
+      setTimeout(() => {
+        openLayoutTranslator();
+      }, 650);
+    }
+  } else {
+    document.getElementById('earth-win').textContent = '';
+  }
+}
+
+document.getElementById('shuffle-earth-btn').addEventListener('click', shuffleEarth);
+document.getElementById('undo-earth-btn').addEventListener('click', () => {
+  const last = moveHistory.pop();
+  if (last) rotateBand(last.bandIdx, -last.dir, false);
+});
+
+const TWO_PI = Math.PI * 2;
+const SECTOR_ANGLE = TWO_PI / SECTORS;
+
+function renderEarthLoop() {
+  if (document.getElementById('scr-earth').classList.contains('active')) {
+    cloudDrift += 0.0007;
+
+    if (dragMode !== 'globe') {
+      globeYaw += velYaw;
+      globePitch += velPitch;
+      velYaw *= 0.92;
+      velPitch *= 0.92;
+    }
+
+    for (let b = 0; b < BANDS; b++) {
+      const target = bandOffsets[b] * SECTOR_ANGLE;
+      let diff = target - visualOffsets[b];
+      while (diff > Math.PI) diff -= TWO_PI;
+      while (diff < -Math.PI) diff += TWO_PI;
+      visualOffsets[b] += diff * 0.22;
+    }
+
+    drawEarthFrame();
+  }
+  requestAnimationFrame(renderEarthLoop);
+}
+
+function project3D(lat, lon, cosP, sinP) {
+  const cosLat = Math.cos(lat);
+  const sinLat = Math.sin(lat);
+  const relLon = lon + globeYaw;
+
+  const x0 = cosLat * Math.sin(relLon);
+  const y0 = sinLat;
+  const z0 = cosLat * Math.cos(relLon);
+
+  const y1 = y0 * cosP - z0 * sinP;
+  const z1 = y0 * sinP + z0 * cosP;
+
+  return {
+    x: CX + R * x0,
+    y: CY + R * y1,
+    z: z1
+  };
+}
+
+function drawEarthFrame() {
+  eCtx.clearRect(0, 0, SIZE, SIZE);
+
+  const halo = eCtx.createRadialGradient(CX - 14, CY - 10, R * 0.92, CX, CY, R * 1.15);
+  halo.addColorStop(0, 'rgba(72, 162, 255, 0.38)');
+  halo.addColorStop(0.55, 'rgba(38, 118, 224, 0.14)');
+  halo.addColorStop(1, 'rgba(15, 45, 95, 0)');
+  eCtx.fillStyle = halo;
+  eCtx.beginPath();
+  eCtx.arc(CX, CY, R * 1.15, 0, TWO_PI);
+  eCtx.fill();
+
+  if (!texData) return;
+
+  const out = sphereBuffer.data;
+  const cosP = Math.cos(globePitch);
+  const sinP = Math.sin(globePitch);
+
+  for (let i = 0, p = 0; i < SIZE * SIZE; i++, p += 6) {
+    const outIdx = i * 4;
+    if (spherePixels[p] === 0) {
+      out[outIdx + 3] = 0;
+      continue;
+    }
+
+    const nx = spherePixels[p + 1];
+    const ny = spherePixels[p + 2];
+    const nz = spherePixels[p + 3];
+    const light = spherePixels[p + 4];
+    const rim = spherePixels[p + 5];
+
+    const wy = ny * cosP + nz * sinP;
+    const wz = -ny * sinP + nz * cosP;
+
+    const lat = Math.asin(Math.max(-1, Math.min(1, wy)));
+    const latNorm = (lat + Math.PI / 2) / Math.PI;
+    const lon = Math.atan2(nx, wz);
+
+    const bandIdx = Math.min(BANDS - 1, Math.floor(latNorm * BANDS));
+    const totalLon = lon - globeYaw - visualOffsets[bandIdx];
+
+    let u = (totalLon / TWO_PI) % 1;
+    if (u < 0) u += 1;
+
+    const tx = Math.floor(u * TEX_W) & (TEX_W - 1);
+    const ty = Math.min(TEX_H - 1, Math.floor(latNorm * TEX_H));
+    const tIdx = (ty * TEX_W + tx) * 4;
+
+    let r = texData[tIdx];
+    let g = texData[tIdx + 1];
+    let b = texData[tIdx + 2];
+
+    const cloudU = ((u + cloudDrift) * 14);
+    const cloudV = latNorm * 7;
+    const cVal = Math.sin(cloudU + Math.sin(cloudV * 2.3)) * Math.cos(cloudV * 3.1 - cloudU * 0.5);
+    if (cVal > 0.52) {
+      const cAlpha = Math.min(0.45, (cVal - 0.52) * 0.95);
+      r = r * (1 - cAlpha) + 245 * cAlpha;
+      g = g * (1 - cAlpha) + 250 * cAlpha;
+      b = b * (1 - cAlpha) + 255 * cAlpha;
+    }
+
+    const bandBoost = (bandIdx === activeBand || bandIdx === hoverBand) ? 1.14 : 1.0;
+
+    r = r * light * bandBoost + rim * 68;
+    g = g * light * bandBoost + rim * 145;
+    b = b * light * bandBoost + rim * 245;
+
+    out[outIdx] = Math.min(255, r);
+    out[outIdx + 1] = Math.min(255, g);
+    out[outIdx + 2] = Math.min(255, b);
+    out[outIdx + 3] = 255;
+  }
+
+  eCtx.putImageData(sphereBuffer, 0, 0);
+
+  eCtx.save();
+  eCtx.beginPath();
+  eCtx.arc(CX, CY, R, 0, TWO_PI);
+  eCtx.clip();
+
+  for (let b = 1; b < BANDS; b++) {
+    const lat = -Math.PI / 2 + (b / BANDS) * Math.PI;
+    const isHighlighted = (b === activeBand || b - 1 === activeBand || b === hoverBand || b - 1 === hoverBand);
+    eCtx.strokeStyle = isHighlighted
+      ? 'rgba(121, 192, 255, 0.82)'
+      : 'rgba(200, 230, 255, 0.26)';
+    eCtx.lineWidth = isHighlighted ? 1.7 : 1.0;
+
+    eCtx.beginPath();
+    let started = false;
+    const steps = 72;
+    for (let k = 0; k <= steps; k++) {
+      const lon = (k / steps) * TWO_PI;
+      const pt = project3D(lat, lon, cosP, sinP);
+      if (pt.z >= -0.02) {
+        if (!started) { eCtx.moveTo(pt.x, pt.y); started = true; }
+        else eCtx.lineTo(pt.x, pt.y);
+      } else {
+        started = false;
+      }
+    }
+    eCtx.stroke();
+  }
+
+  for (let b = 0; b < BANDS; b++) {
+    const latTop = -Math.PI / 2 + (b / BANDS) * Math.PI;
+    const latBot = -Math.PI / 2 + ((b + 1) / BANDS) * Math.PI;
+
+    for (let s = 0; s < SECTORS; s++) {
+      const lon = visualOffsets[b] + s * SECTOR_ANGLE;
+      eCtx.strokeStyle = 'rgba(200, 230, 255, 0.16)';
+      eCtx.lineWidth = 0.9;
+      eCtx.beginPath();
+      let started = false;
+      const segs = 10;
+      for (let k = 0; k <= segs; k++) {
+        const lat = latTop + (k / segs) * (latBot - latTop);
+        const pt = project3D(lat, lon, cosP, sinP);
+        if (pt.z >= -0.02) {
+          if (!started) { eCtx.moveTo(pt.x, pt.y); started = true; }
+          else eCtx.lineTo(pt.x, pt.y);
+        } else {
+          started = false;
+        }
+      }
+      eCtx.stroke();
+    }
+  }
+
+  eCtx.strokeStyle = 'rgba(135, 200, 255, 0.35)';
+  eCtx.lineWidth = 2;
+  eCtx.beginPath();
+  eCtx.arc(CX, CY, R - 1, 0, TWO_PI);
+  eCtx.stroke();
+
+  eCtx.restore();
+}
+
+// --- 5. Pointer / Touch Interaction ---
+let dragMode = null;
+let startX = 0;
+let lastX = 0, lastY = 0;
+
+function getCanvasCoords(e) {
+  const rect = earthCanvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - rect.left) * (SIZE / rect.width),
+    y: (clientY - rect.top) * (SIZE / rect.height)
+  };
+}
+
+function getBandAtPoint(dx, dy) {
+  const nx = dx / R;
+  const ny = dy / R;
+  const r2 = nx * nx + ny * ny;
+  if (r2 > 1.0) return -1;
+  const nz = Math.sqrt(1.0 - r2);
+
+  const cosP = Math.cos(globePitch);
+  const sinP = Math.sin(globePitch);
+  const wy = ny * cosP + nz * sinP;
+
+  const lat = Math.asin(Math.max(-1, Math.min(1, wy)));
+  const latNorm = (lat + Math.PI / 2) / Math.PI;
+  const b = Math.floor(latNorm * BANDS);
+  return Math.max(0, Math.min(BANDS - 1, b));
+}
+
+function onPointerDown(e) {
+  const pos = getCanvasCoords(e);
+  const dx = pos.x - CX;
+  const dy = pos.y - CY;
+  const dist = Math.hypot(dx, dy);
+
+  startX = pos.x;
+  lastX = pos.x;
+  lastY = pos.y;
+  velYaw = 0;
+  velPitch = 0;
+
+  if (dist <= R) {
+    dragMode = 'band';
+    activeBand = getBandAtPoint(dx, dy);
+  } else {
+    dragMode = 'globe';
+    activeBand = -1;
+  }
+}
+
+function onPointerMove(e) {
+  const pos = getCanvasCoords(e);
+  if (!dragMode) {
+    const dx = pos.x - CX;
+    const dy = pos.y - CY;
+    hoverBand = Math.hypot(dx, dy) <= R ? getBandAtPoint(dx, dy) : -1;
+    return;
+  }
+
+  const deltaX = pos.x - lastX;
+  const deltaY = pos.y - lastY;
+  lastX = pos.x;
+  lastY = pos.y;
+
+  if (dragMode === 'globe') {
+    velYaw = deltaX * 0.013;
+    velPitch = deltaY * 0.013;
+    globeYaw += velYaw;
+    globePitch += velPitch;
+  } else if (dragMode === 'band' && activeBand !== -1) {
+    visualOffsets[activeBand] += deltaX * 0.014;
+    const totalDx = pos.x - startX;
+    const stepThreshold = 34;
+    if (Math.abs(totalDx) >= stepThreshold) {
+      const dir = totalDx > 0 ? 1 : -1;
+      rotateBand(activeBand, dir, true);
+      startX = pos.x;
+    }
+  }
+}
+
+function onPointerUp() {
+  dragMode = null;
+  activeBand = -1;
+}
+
+earthCanvas.addEventListener('mousedown', onPointerDown);
+window.addEventListener('mousemove', onPointerMove);
+window.addEventListener('mouseup', onPointerUp);
+
+earthCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); onPointerDown(e); }, { passive: false });
+window.addEventListener('touchmove', (e) => { if (dragMode) { e.preventDefault(); onPointerMove(e); } }, { passive: false });
+window.addEventListener('touchend', onPointerUp);
+
+// --- 6. Keyboard Layout Translator (English QWERTY -> Russian ЙЦУКЕН) ---
+const EN_TO_RU = {
+  '`': 'ё', '~': 'Ё',
+  'q': 'й', 'Q': 'Й',
+  'w': 'ц', 'W': 'Ц',
+  'e': 'у', 'E': 'У',
+  'r': 'к', 'R': 'К',
+  't': 'е', 'T': 'Е',
+  'y': 'н', 'Y': 'Н',
+  'u': 'г', 'U': 'Г',
+  'i': 'ш', 'I': 'Ш',
+  'o': 'щ', 'O': 'Щ',
+  'p': 'з', 'P': 'З',
+  '[': 'х', '{': 'Х',
+  ']': 'ъ', '}': 'Ъ',
+  'a': 'ф', 'A': 'Ф',
+  's': 'ы', 'S': 'Ы',
+  'd': 'в', 'D': 'В',
+  'f': 'а', 'F': 'А',
+  'g': 'п', 'G': 'П',
+  'h': 'р', 'H': 'Р',
+  'j': 'о', 'J': 'О',
+  'k': 'л', 'K': 'Л',
+  'l': 'д', 'L': 'Д',
+  ';': 'ж', ':': 'Ж',
+  "'": 'э', '"': 'Э',
+  'z': 'я', 'Z': 'Я',
+  'x': 'ч', 'X': 'Ч',
+  'c': 'с', 'C': 'С',
+  'v': 'м', 'V': 'М',
+  'b': 'и', 'B': 'И',
+  'n': 'т', 'N': 'Т',
+  'm': 'ь', 'M': 'Ь',
+  ',': 'б', '<': 'Б',
+  '.': 'ю', '>': 'Ю',
+  '/': '.', '?': ',',
+  '@': '"', '#': '№', '$': ';', '^': ':', '&': '?'
+};
+
+function translateEnToRuLayout(text) {
+  let res = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    res += Object.prototype.hasOwnProperty.call(EN_TO_RU, ch) ? EN_TO_RU[ch] : ch;
+  }
+  return res;
+}
+
+const trInput = document.getElementById('tr-input');
+const trOutput = document.getElementById('tr-output');
+const trCopyBtn = document.getElementById('tr-copy-btn');
+
+function updateTranslation() {
+  trOutput.textContent = translateEnToRuLayout(trInput.value);
+}
+
+function openLayoutTranslator() {
+  showScreen('scr-translator');
+  updateTranslation();
+}
+
+trInput.addEventListener('input', updateTranslation);
+
+trCopyBtn.addEventListener('click', () => {
+  const txt = trOutput.textContent;
+  if (!txt) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).catch(() => {});
+  }
+  const orig = trCopyBtn.textContent;
+  trCopyBtn.textContent = 'Скопировано!';
+  setTimeout(() => { trCopyBtn.textContent = orig; }, 1200);
+});
+
+document.getElementById('tr-clear-btn').addEventListener('click', () => {
+  trInput.value = '';
+  updateTranslation();
+  trInput.focus();
+});
+
+document.getElementById('tr-back-btn').addEventListener('click', () => {
+  showScreen('scr-earth');
+});
+</script>
+</body>
+</html>
